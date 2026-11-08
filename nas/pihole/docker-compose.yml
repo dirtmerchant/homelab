@@ -1,7 +1,7 @@
 ---
 services:
   pihole:
-    image: pihole/pihole:2026.05.0
+    image: pihole/pihole:2026.10.1
     container_name: pihole
     hostname: pihole-nas
     restart: unless-stopped
@@ -31,7 +31,7 @@ services:
       start_period: 60s
 
   nebula-sync:
-    image: ghcr.io/lovelaze/nebula-sync:latest
+    image: ghcr.io/lovelaze/nebula-sync:v0.11.3
     container_name: nebula-sync
     restart: unless-stopped
     dns:
@@ -46,3 +46,16 @@ services:
     depends_on:
       pihole:
         condition: service_healthy
+
+  # Docker doesn't restart containers that fail healthchecks; autoheal does.
+  # Pi-hole FTL hung for ~3 weeks in Oct 2026 while the container stayed "Up".
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    container_name: autoheal
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: all
+      AUTOHEAL_INTERVAL: 60
+      AUTOHEAL_START_PERIOD: 300
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
