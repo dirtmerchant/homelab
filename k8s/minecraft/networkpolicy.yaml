@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minecraft
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app: minecraft
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Game ports open to LAN and Tailscale clients (via the MetalLB IP)
+    - ports:
+        - protocol: TCP
+          port: 25565
+        - protocol: UDP
+          port: 19132
+    # RCON only for the backup job; run commands with `kubectl exec ... rcon-cli`
+    - from:
+        - podSelector:
+            matchLabels:
+              app: minecraft-backup
+      ports:
+        - protocol: TCP
+          port: 25575
+  egress:
+    # Unrestricted egress — plugin/server downloads and Mojang/Xbox auth
+    - {}

@@ -41,7 +41,7 @@ find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' -n
 | -3 | namespaces |
 | -2 | metallb |
 | -1 | traefik, external-secrets, vault |
-| 0 | cert-manager, monitoring, pihole, homeassistant, ollama, longhorn, tailscale, external-secrets-resources, vault-resources |
+| 0 | cert-manager, monitoring, pihole, homeassistant, ollama, longhorn, tailscale, minecraft, external-secrets-resources, vault-resources |
 | 1 | cert-manager-resources (depends on cert-manager CRDs existing) |
 | 2 | argocd-resources, monitoring-ingress |
 
@@ -132,6 +132,7 @@ vault write auth/kubernetes/role/eso \
 | `postgres-secret` | garden | `homelab/garden/postgres` | `postgres-password` |
 | `minio-secret` | garden | `homelab/garden/minio` | `root-user`, `root-password` |
 | `gcp-sa-secret` | garden | `homelab/garden/gcp-sa` | `sa-key` (JSON service account key) |
+| `minecraft-secret` | minecraft | `homelab/minecraft` | `rcon-password` |
 
 **Writing secrets to Vault:** Use `vault kv put` with the `secret/homelab/` prefix:
 
@@ -167,6 +168,8 @@ SSH access via `ssh nas` (port 2222). Security-hardened (2026-06-06): SSH key-on
 **Tailscale pod conflicts:** Tailscale uses `hostNetwork: true` and claims a host-level TUN device (`tailscale0`). If a rolling update gets stuck (old RS holds TUN, new RS can't claim it), scale old ReplicaSets to 0, then delete the stale pod. If the TUN device is still held by a zombie process, the pod must be deleted and rescheduled.
 
 **PV node affinity:** PVCs are pinned to specific nodes via local-path. See `CLAUDE.local.md` for the current PV-to-node map.
+
+**Minecraft backups:** The `minecraft-backup` CronJob writes a world archive to the NAS share `/volume1/minecraft-backup` nightly at 4am and keeps 7 days. The `minecraft` namespace and PVC carry `Prune=false,Delete=false`, so removing the ArgoCD app keeps the world; delete them by hand if you really want it gone.
 
 **NUC reconnect plan:** See `docs/nuc-reconnect-plan.md` for the full checklist when bringing nodes back online after downtime.
 
