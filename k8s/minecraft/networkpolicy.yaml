@@ -28,5 +28,28 @@ spec:
         - protocol: TCP
           port: 25575
   egress:
-    # Unrestricted egress — plugin/server downloads and Mojang/Xbox auth
-    - {}
+    # The server runs third-party plugins that update themselves, so keep it off
+    # the home network and other cluster services. Replies to players still work.
+    # DNS, through the cluster's resolver only
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Internet: plugin/server downloads and Mojang/Xbox auth
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8  # cluster pods and services
+              - 172.16.0.0/12
+              - 192.168.0.0/16  # home network
+              - 100.64.0.0/10  # Tailscale
+              - 169.254.0.0/16
