@@ -54,7 +54,7 @@ spec:
             - name: TZ
               value: America/New_York
             - name: MOTD
-              value: Homelab Minecraft
+              value: Bullough Minecraft
             - name: ENABLE_RCON
               value: "true"
             - name: RCON_PASSWORD
