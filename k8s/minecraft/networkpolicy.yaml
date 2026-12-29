@@ -17,7 +17,14 @@ spec:
           port: 25565
         - protocol: UDP
           port: 19132
-  # RCON is not exposed; use `kubectl exec ... rcon-cli` from inside the pod
+    # RCON only for the backup job; run commands with `kubectl exec ... rcon-cli`
+    - from:
+        - podSelector:
+            matchLabels:
+              app: minecraft-backup
+      ports:
+        - protocol: TCP
+          port: 25575
   egress:
     # Unrestricted egress — plugin/server downloads and Mojang/Xbox auth
     - {}

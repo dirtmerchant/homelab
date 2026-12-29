@@ -169,6 +169,8 @@ SSH access via `ssh nas` (port 2222). Security-hardened (2026-06-06): SSH key-on
 
 **PV node affinity:** PVCs are pinned to specific nodes via local-path. See `CLAUDE.local.md` for the current PV-to-node map.
 
+**Minecraft backups:** The `minecraft-backup` CronJob writes a world archive to the NAS share `/volume1/minecraft-backup` nightly at 4am and keeps 7 days. The `minecraft` namespace and PVC carry `Prune=false,Delete=false`, so removing the ArgoCD app keeps the world; delete them by hand if you really want it gone.
+
 **NUC reconnect plan:** See `docs/nuc-reconnect-plan.md` for the full checklist when bringing nodes back online after downtime.
 
 **Pi-hole HA:** Two Pi-hole instances for DNS redundancy. Router DHCPv4 hands out NAS (192.168.1.10) as DNS 1 and cluster (192.168.1.200) as DNS 2. The NAS also serves DNS over IPv6 (`2605:a601:8007:e800::2`). The NAS is preferred by clients (fewer failure modes); the cluster remains the config primary (GitOps-managed, Nebula Sync pushes to NAS every 30 min). Custom DNS records are not synced automatically — update both `k8s/pihole/custom-dns.yaml` and `nas/pihole/custom-dns/02-custom-dns.conf` when adding services. NAS compose files live in `nas/pihole/`. See `docs/pihole-ha.md`.

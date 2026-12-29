@@ -1,0 +1,89 @@
+# Nightly world backup to the NAS. This is a separate job rather than a sidecar
+# so the server can still start when the NAS is down.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-backup
+  namespace: minecraft
+  labels:
+    app: minecraft-backup
+spec:
+  schedule: "0 4 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: minecraft-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # The world volume is ReadWriteOnce, so run on the server's node
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app: minecraft
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: itzg/mc-backup:2026.12.4
+              args: ["now"]
+              env:
+                - name: TZ
+                  value: America/New_York
+                - name: RCON_HOST
+                  value: minecraft-rcon
+                - name: RCON_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-secret
+                      key: rcon-password
+                - name: PRUNE_BACKUPS_DAYS
+                  value: "7"
+                # The image only logs a failed archive, then prunes and exits 0.
+                # Fail the job here instead, before old backups are pruned.
+                # (tar exits 1 when a file changed while being read; that is OK)
+                - name: POST_BACKUP_SCRIPT
+                  value: |
+                    if [ "$1" -gt 1 ]; then exit "$1"; fi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: minecraft-data
+            - name: backups
+              nfs:
+                server: 192.168.1.10
+                path: /volume1/minecraft-backup

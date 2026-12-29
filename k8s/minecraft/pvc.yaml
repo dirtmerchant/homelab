@@ -3,6 +3,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: minecraft-data
   namespace: minecraft
+  annotations:
+    # Keep the world if the ArgoCD app is removed
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

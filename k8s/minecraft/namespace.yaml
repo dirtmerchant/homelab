@@ -2,6 +2,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: minecraft
+  annotations:
+    # Keep the world if the ArgoCD app is removed (deleting the namespace deletes the PVC)
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   labels:
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/warn: restricted
