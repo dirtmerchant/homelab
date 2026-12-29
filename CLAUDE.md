@@ -41,7 +41,7 @@ find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' \
 | -3 | namespaces |
 | -2 | metallb |
 | -1 | traefik, external-secrets, vault |
-| 0 | cert-manager, monitoring, pihole, homeassistant, ollama, longhorn, tailscale, external-secrets-resources, vault-resources |
+| 0 | cert-manager, monitoring, pihole, homeassistant, ollama, longhorn, tailscale, minecraft, external-secrets-resources, vault-resources |
 | 1 | cert-manager-resources (depends on cert-manager CRDs existing) |
 | 2 | argocd-resources, monitoring-ingress |
 
@@ -132,6 +132,7 @@ vault write auth/kubernetes/role/eso \
 | `postgres-secret` | garden | `homelab/garden/postgres` | `postgres-password` |
 | `minio-secret` | garden | `homelab/garden/minio` | `root-user`, `root-password` |
 | `gcp-sa-secret` | garden | `homelab/garden/gcp-sa` | `sa-key` (JSON service account key) |
+| `minecraft-secret` | minecraft | `homelab/minecraft` | `rcon-password` |
 
 **Writing secrets to Vault:** Use `vault kv put` with the `secret/homelab/` prefix:
 
