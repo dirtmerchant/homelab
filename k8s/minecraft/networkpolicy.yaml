@@ -27,11 +27,15 @@ spec:
       ports:
         - protocol: TCP
           port: 8100
-    # RCON only for the backup job; run commands with `kubectl exec ... rcon-cli`
+    # RCON only for the backup job and the metrics exporter; run commands with
+    # `kubectl exec ... rcon-cli`
     - from:
         - podSelector:
             matchLabels:
               app: minecraft-backup
+        - podSelector:
+            matchLabels:
+              app: minecraft-exporter
       ports:
         - protocol: TCP
           port: 25575

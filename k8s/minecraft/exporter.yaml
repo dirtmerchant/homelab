@@ -1,0 +1,266 @@
+# Exposes TPS, tick time and player count to Prometheus by asking the server over
+# RCON. Separate from the server pod so it can change without a server restart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: minecraft-exporter-script
+  namespace: minecraft
+data:
+  # The pod reads this at startup: after an edit, restart the exporter deployment
+  exporter.py: |
+    """Prometheus exporter for Minecraft game stats, read over RCON on each scrape."""
+
+    import os
+    import re
+    import socket
+    import struct
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    HOST = os.environ.get("RCON_HOST", "minecraft-rcon")
+    PORT = int(os.environ.get("RCON_PORT", "25575"))
+    PASSWORD = os.environ["RCON_PASSWORD"]
+    LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "9090"))
+    TIMEOUT = 4
+
+    COLOR = re.compile(r"\x1b\[[0-9;]*m|\u00a7.")
+    NUMBER = r"(\d+(?:\.\d+)?)"
+
+
+    class Rcon:
+        """Keeps one connection open; the server logs every connect and disconnect."""
+
+        def __init__(self):
+            self.sock = None
+
+        def close(self):
+            if self.sock:
+                self.sock.close()
+            self.sock = None
+
+        def _read(self, size):
+            data = b""
+            while len(data) < size:
+                chunk = self.sock.recv(size - len(data))
+                if not chunk:
+                    raise ConnectionError("RCON connection closed")
+                data += chunk
+            return data
+
+        def _request(self, kind, body):
+            payload = struct.pack("<ii", 1, kind) + body.encode() + b"\0\0"
+            self.sock.sendall(struct.pack("<i", len(payload)) + payload)
+            reply = self._read(struct.unpack("<i", self._read(4))[0])
+            return struct.unpack("<i", reply[:4])[0], reply[8:-2].decode(errors="replace")
+
+        def command(self, text):
+            if self.sock is None:
+                self.sock = socket.create_connection((HOST, PORT), timeout=TIMEOUT)
+                if self._request(3, PASSWORD)[0] == -1:
+                    raise PermissionError("RCON login rejected")
+            return COLOR.sub("", self._request(2, text)[1])
+
+
+    def collect(rcon):
+        out = {}
+        m = re.search(r"There are (\d+) of a max of (\d+)", rcon.command("minecraft:list"))
+        if m:
+            out["minecraft_players_online"] = m[1]
+            out["minecraft_players_max"] = m[2]
+        # "TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0" (a * marks values above 20)
+        m = re.search(r"15m:\s*\*?" + NUMBER + r",\s*\*?" + NUMBER, rcon.command("tps"))
+        if m:
+            out['minecraft_tps{window="1m"}'] = m[1]
+            out['minecraft_tps{window="5m"}'] = m[2]
+        # avg/min/max groups for the last 5s, 10s and 1m; keep the 1m group
+        groups = re.findall("/".join([NUMBER] * 3), rcon.command("mspt"))
+        if len(groups) == 3:
+            for stat, value in zip(("avg", "min", "max"), groups[2]):
+                out['minecraft_tick_milliseconds{stat="%s"}' % stat] = value
+        return out
+
+
+    rcon = Rcon()
+
+
+    def scrape():
+        # A kept connection goes stale when the server restarts, so retry once
+        for _ in range(2):
+            had_connection = rcon.sock is not None
+            try:
+                return {"minecraft_up": 1, **collect(rcon)}
+            except Exception as e:
+                rcon.close()
+                print(f"rcon error: {e!r}", flush=True)
+                if not had_connection:
+                    break
+        return {"minecraft_up": 0}
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/metrics":
+                body = "".join(f"{k} {v}\n" for k, v in scrape().items())
+            elif self.path == "/healthz":
+                body = "ok\n"
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, fmt, *args):
+            pass
+
+
+    if __name__ == "__main__":
+        print(f"minecraft-exporter listening on :{LISTEN_PORT}", flush=True)
+        HTTPServer(("0.0.0.0", LISTEN_PORT), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-exporter
+  namespace: minecraft
+  labels:
+    app: minecraft-exporter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minecraft-exporter
+  template:
+    metadata:
+      labels:
+        app: minecraft-exporter
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: python:3.13-slim@sha256:eb43ff125d8d58d7449dcba7d336c23bcac412f526d861db493b9994d8010280
+          command: ["python", "/app/exporter.py"]
+          ports:
+            - containerPort: 9090
+              name: metrics
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: RCON_HOST
+              value: minecraft-rcon
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: rcon-password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: script
+              mountPath: /app
+      volumes:
+        - name: script
+          configMap:
+            name: minecraft-exporter-script
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-exporter
+  namespace: minecraft
+  labels:
+    app: minecraft-exporter
+spec:
+  type: ClusterIP
+  selector:
+    app: minecraft-exporter
+  ports:
+    - port: 9090
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: minecraft-exporter
+  namespace: minecraft
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: minecraft-exporter
+  endpoints:
+    - port: metrics
+      interval: 30s
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minecraft-exporter
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app: minecraft-exporter
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: minecraft
+      ports:
+        - protocol: TCP
+          port: 25575

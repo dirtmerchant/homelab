@@ -41,7 +41,7 @@ spec:
       protocol: TCP
       name: map
 ---
-# Used by the backup job to pause world saves
+# Used by the backup job to pause world saves, and by the metrics exporter
 apiVersion: v1
 kind: Service
 metadata:
