@@ -23,10 +23,10 @@ Report any errors or warnings. If yamllint passes, state that clearly.
 ### Step 2: kubeconform
 
 ```bash
-find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' \
+find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' -not -path '*/chart/*' \
   | xargs kubeconform -strict -kubernetes-version 1.34.0 \
     -schema-location default \
-    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceVersion}}.json' \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
     -skip ArgoCD,Application -summary
 ```
 

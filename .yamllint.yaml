@@ -11,3 +11,5 @@ rules:
 
 ignore:
   - k8s/longhorn/
+  # Helm charts contain Go templates, which are not plain YAML
+  - k8s/*/chart/
