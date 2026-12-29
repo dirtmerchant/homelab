@@ -72,10 +72,14 @@ spec:
               value: |
                 https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot
                 https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
-            # Lets Geyser join when Paper is on a different Minecraft version.
-            # Beta builds, because stable ones lag behind the version Geyser needs
+            # viaversion lets Geyser join when Paper is on a different Minecraft
+            # version. Beta builds, because stable ones lag behind what Geyser needs
             - name: MODRINTH_PROJECTS
-              value: viaversion:beta
+              value: |
+                viaversion:beta
+                coreprotect
+                essentialsx
+                veinminer
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
