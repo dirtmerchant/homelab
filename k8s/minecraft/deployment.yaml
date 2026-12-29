@@ -36,6 +36,9 @@ spec:
             - containerPort: 19132
               name: bedrock
               protocol: UDP
+            - containerPort: 19132
+              name: bedrock-tcp
+              protocol: TCP
             - containerPort: 25575
               name: rcon
               protocol: TCP
@@ -60,13 +63,19 @@ spec:
                   name: minecraft-secret
                   key: rcon-password
             # Geyser lets Bedrock clients join; Floodgate lets them join
-            # without a Java account. One-time step after the first start: set
-            # `auth-type: floodgate` in /data/plugins/Geyser-Spigot/config.yml
-            # and restart the pod (the file persists on the PVC)
+            # without a Java account. Two settings live on the PVC, not in git, in
+            # /data/plugins/Geyser-Spigot/config.yml; set them again if the
+            # volume is ever recreated, then restart the pod:
+            #   auth-type: floodgate
+            #   advertise-addresses: ["192.168.1.210"]
             - name: PLUGINS
               value: |
                 https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot
                 https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
+            # Lets Geyser join when Paper is on a different Minecraft version.
+            # Beta builds, because stable ones lag behind the version Geyser needs
+            - name: MODRINTH_PROJECTS
+              value: viaversion:beta
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

@@ -19,6 +19,11 @@ spec:
       targetPort: bedrock
       protocol: UDP
       name: bedrock
+    # Bedrock clients find the server over TCP, then play over UDP
+    - port: 19132
+      targetPort: bedrock-tcp
+      protocol: TCP
+      name: bedrock-tcp
 ---
 # Used by the backup job to pause world saves
 apiVersion: v1
