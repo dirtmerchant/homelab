@@ -19,6 +19,14 @@ spec:
           port: 19132
         - protocol: TCP
           port: 19132
+    # BlueMap web map from Traefik only
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 8100
     # RCON only for the backup job; run commands with `kubectl exec ... rcon-cli`
     - from:
         - podSelector:

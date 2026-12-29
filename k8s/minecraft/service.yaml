@@ -25,6 +25,22 @@ spec:
       protocol: TCP
       name: bedrock-tcp
 ---
+# BlueMap web map, served through Traefik
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-map
+  namespace: minecraft
+spec:
+  type: ClusterIP
+  selector:
+    app: minecraft
+  ports:
+    - port: 8100
+      targetPort: map
+      protocol: TCP
+      name: map
+---
 # Used by the backup job to pause world saves
 apiVersion: v1
 kind: Service
