@@ -17,6 +17,8 @@ spec:
           port: 25565
         - protocol: UDP
           port: 19132
+        - protocol: TCP
+          port: 19132
     # RCON only for the backup job; run commands with `kubectl exec ... rcon-cli`
     - from:
         - podSelector:

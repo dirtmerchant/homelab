@@ -20,3 +20,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      # Port 19132 is both TCP and UDP; client-side apply can drop one of them
+      - ServerSideApply=true
