@@ -39,6 +39,9 @@ spec:
             - containerPort: 19132
               name: bedrock-tcp
               protocol: TCP
+            - containerPort: 8100
+              name: map
+              protocol: TCP
             - containerPort: 25575
               name: rcon
               protocol: TCP
@@ -80,6 +83,9 @@ spec:
                 coreprotect
                 essentialsx
                 veinminer
+                bluemap
+                treetimber
+                gsit
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -105,10 +111,10 @@ spec:
           resources:
             requests:
               cpu: "1"
-              memory: 3Gi
+              memory: 4Gi
             limits:
               cpu: "3"
-              memory: 5Gi
+              memory: 6Gi
           volumeMounts:
             - name: data
               mountPath: /data

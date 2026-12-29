@@ -55,6 +55,9 @@ spec:
                       key: rcon-password
                 - name: PRUNE_BACKUPS_DAYS
                   value: "7"
+                # Image defaults, plus BlueMap's rendered map (it can be redrawn)
+                - name: EXCLUDES
+                  value: "*.jar,cache,logs,*.tmp,bluemap/web/maps"
                 # The image only logs a failed archive, then prunes and exits 0.
                 # Fail the job here instead, before old backups are pruned.
                 # (tar exits 1 when a file changed while being read; that is OK)
