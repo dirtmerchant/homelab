@@ -19,10 +19,10 @@ Run these locally before pushing. CI runs them on PRs automatically.
 yamllint -c .yamllint.yaml k8s/
 
 # Validate manifests against k8s schemas (excludes longhorn/, values.yaml, skips ArgoCD CRDs)
-find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' \
+find k8s/ -name '*.yaml' -not -name 'values.yaml' -not -path 'k8s/longhorn/*' -not -path '*/chart/*' \
   | xargs kubeconform -strict -kubernetes-version 1.34.0 \
     -schema-location default \
-    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceVersion}}.json' \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
     -skip ArgoCD,Application,ExternalSecret,ClusterSecretStore -summary
 ```
 
