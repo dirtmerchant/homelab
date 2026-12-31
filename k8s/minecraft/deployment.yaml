@@ -57,7 +57,7 @@ spec:
             - name: TZ
               value: America/New_York
             - name: MOTD
-              value: Bullough Minecraft
+              value: Schmebulahn
             - name: ENABLE_RCON
               value: "true"
             - name: RCON_PASSWORD
